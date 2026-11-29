@@ -3,15 +3,15 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\SecurityReport;
 use App\Services\RouteSafetyService;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class RouteScoreApiController extends Controller
 {
-    public function __construct(private RouteSafetyService $routeSafetyService)
-    {
-    }
+    public function __construct(private RouteSafetyService $routeSafetyService) {}
 
     public function score(Request $request): JsonResponse
     {
@@ -38,7 +38,38 @@ class RouteScoreApiController extends Controller
             'success' => true,
             'mode' => $mode,
             'data' => $calculated,
+            'server_time' => now()->setTimezone('Asia/Jakarta')->toIso8601String(),
             'disclaimer' => 'Skor adalah indikator keselamatan berdasarkan data fasilitas dan laporan komunitas.',
+        ]);
+    }
+
+    /**
+     * Endpoint polling untuk mengecek apakah ada laporan baru atau perubahan status laporan
+     * sehingga frontend peta dapat memperbarui skor rute tanpa refresh halaman penuh.
+     * GET /api/routes/updates
+     */
+    public function updates(Request $request): JsonResponse
+    {
+        $latestReport = SecurityReport::latest('updated_at')->first(['updated_at']);
+        $latestUpdate = $latestReport?->updated_at ? $latestReport->updated_at->toIso8601String() : null;
+
+        $hasChanges = false;
+        if ($since = $request->query('since')) {
+            try {
+                $sinceTime = Carbon::parse($since);
+                if ($latestReport && $latestReport->updated_at && $latestReport->updated_at->gt($sinceTime)) {
+                    $hasChanges = true;
+                }
+            } catch (\Exception $e) {
+                // Ignore parse errors
+            }
+        }
+
+        return response()->json([
+            'success' => true,
+            'latest_update' => $latestUpdate,
+            'has_changes' => $hasChanges,
+            'server_time' => now()->setTimezone('Asia/Jakarta')->toIso8601String(),
         ]);
     }
 }

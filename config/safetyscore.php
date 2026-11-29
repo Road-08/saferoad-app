@@ -117,8 +117,9 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Radius Default Analisis Area (Kilometer)
+    | Radius Default Analisis Area & Koridor Rute (Kilometer)
     |--------------------------------------------------------------------------
     */
     'default_area_radius_km' => 0.50, // 500 meter
+    'route_buffer_radius_km' => 0.50, // 500 meter koridor rute
 ];

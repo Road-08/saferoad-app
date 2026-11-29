@@ -190,38 +190,64 @@ class SafetyScoreService
                 $sev = strtolower((string) ($report->severity ?? 'sedang'));
                 $severityMultiplier = ($sev === 'tinggi') ? 1.5 : (($sev === 'rendah') ? 0.6 : 1.0);
 
-                // Base Penalty berdasarkan kategori
+                // Deteksi Jenis Kejadian Spesifik
                 $repText = strtolower($report->category.' '.$report->description);
-                $isCatcalling = str_contains($repText, 'catcalling') || str_contains($repText, 'suit') || str_contains($repText, 'siulan');
                 $isHarassment = str_contains($repText, 'pelecehan') || str_contains($repText, 'asusila') || str_contains($repText, 'cabul') || str_contains($repText, 'raba');
                 $isIntimidation = str_contains($repText, 'intimidasi') || str_contains($repText, 'kekerasan') || str_contains($repText, 'ancam') || str_contains($repText, 'aniaya');
-                $isWomenIncident = $isCatcalling || $isHarassment || $isIntimidation;
-
-                $isTheft = str_contains($repText, 'curi') || str_contains($repText, 'pencurian') || str_contains($repText, 'maling') || str_contains($repText, 'copet');
+                $isCatcalling = str_contains($repText, 'catcalling') || str_contains($repText, 'suit') || str_contains($repText, 'siulan');
                 $isRobbery = str_contains($repText, 'rampok') || str_contains($repText, 'perampokan') || str_contains($repText, 'begal') || str_contains($repText, 'penodongan');
+                $isTheft = str_contains($repText, 'curi') || str_contains($repText, 'pencurian') || str_contains($repText, 'maling') || str_contains($repText, 'copet');
+                $isRoadIssue = str_contains($repText, 'kondisi jalan') || str_contains($repText, 'jalan rusak') || str_contains($repText, 'lubang') || str_contains($repText, 'kecelakaan');
+                $isFacilityIssue = str_contains($repText, 'fasilitas') || str_contains($repText, 'lampu padam');
 
-                $basePenalty = $isWomenIncident
-                    ? ($isHarassment ? 28 : ($isIntimidation ? 24 : 18))
-                    : ($isRobbery ? 26 : ($isTheft ? 18 : 14));
+                // Base Penalty untuk Area Umum
+                if ($isRobbery) {
+                    $genFactor = 26;
+                } elseif ($isIntimidation) {
+                    $genFactor = 24;
+                } elseif ($isHarassment) {
+                    $genFactor = 22;
+                } elseif ($isTheft) {
+                    $genFactor = 18;
+                } elseif ($isCatcalling) {
+                    $genFactor = 16;
+                } elseif ($isRoadIssue || $isFacilityIssue) {
+                    $genFactor = 12;
+                } else {
+                    $genFactor = 14;
+                }
+
+                // Base Penalty untuk Area Perempuan (Women Zone: penalti gender tinggi + ancaman kejahatan umum)
+                if ($isHarassment) {
+                    $womenFactor = 28;
+                } elseif ($isIntimidation) {
+                    $womenFactor = 24;
+                } elseif ($isCatcalling) {
+                    $womenFactor = 18;
+                } elseif ($isRobbery) {
+                    $womenFactor = 24;
+                } elseif ($isTheft) {
+                    $womenFactor = 16;
+                } elseif ($isRoadIssue || $isFacilityIssue) {
+                    $womenFactor = 12;
+                } else {
+                    $womenFactor = 14;
+                }
 
                 // Anti Double Counting: Cek klaster lokasi identik (radius < 25m)
                 $locKey = round((float) $report->latitude, 4).','.round((float) $report->longitude, 4);
                 $clusterRepeatFactor = 1.0;
                 if (isset($locationClusters[$locKey])) {
                     $locationClusters[$locKey]++;
-                    // Laporan ke-2 dan seterusnya pada titik identik teredam (30% bobot pengurang)
                     $clusterRepeatFactor = 0.30;
                 } else {
                     $locationClusters[$locKey] = 1;
                 }
 
-                $calculatedPenalty = $basePenalty * $severityMultiplier * $recencyWeight * $distanceWeight * $statusRiskWeight * $clusterRepeatFactor;
+                $commonFactor = $severityMultiplier * $recencyWeight * $distanceWeight * $statusRiskWeight * $clusterRepeatFactor;
 
-                if ($isWomenIncident) {
-                    $womenWeightedPenalty += $calculatedPenalty;
-                } else {
-                    $generalWeightedPenalty += $calculatedPenalty;
-                }
+                $generalWeightedPenalty += ($genFactor * $commonFactor);
+                $womenWeightedPenalty += ($womenFactor * $commonFactor);
 
                 $activeReportsSummary[] = [
                     'id' => $report->id,
@@ -231,7 +257,7 @@ class SafetyScoreService
                     'inspection_status' => $inspectionStatus->value,
                     'inspection_status_label' => $inspectionStatus->label(),
                     'risk_weight' => $statusRiskWeight,
-                    'penalty_contribution' => round($calculatedPenalty, 2),
+                    'penalty_contribution' => round($genFactor * $commonFactor, 2),
                     'distance_km' => round($distKm, 3),
                 ];
             }
@@ -244,7 +270,7 @@ class SafetyScoreService
         // 1. Penerangan Jalan (Bobot 20%)
         $baseLightingScore = ($lightActiveCount >= 3)
             ? 100
-            : (($lightActiveCount == 2) ? 80 : (($lightActiveCount == 1) ? 60 : 25));
+            : (($lightActiveCount == 2) ? 85 : (($lightActiveCount == 1) ? 75 : 70));
 
         if (! empty($envLightingScores)) {
             $avgEnvLight = array_sum($envLightingScores) / count($envLightingScores);
@@ -258,13 +284,13 @@ class SafetyScoreService
 
         // 2. Fasilitas Keamanan (Bobot 15%)
         $facilityPoints = ($cctvActiveCount * 40) + ($postActiveCount * 45);
-        $componentFacility = min(100, max(20, 20 + $facilityPoints));
+        $componentFacility = min(100, max(50, 50 + $facilityPoints));
 
         // 3. Aktivitas Lingkungan (Bobot 15%)
         if (! empty($activityScores)) {
             $componentActivity = (int) round(array_sum($activityScores) / count($activityScores));
         } else {
-            $componentActivity = 60; // Netral jika belum ada titik observasi
+            $componentActivity = 70; // Standar normal aktivitas warga
         }
 
         // 4. Kriminalitas & Risiko Kejadian (Bobot 50%)

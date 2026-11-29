@@ -32,6 +32,7 @@ Route::prefix('auth')->group(function () {
 
 // Route Comparison & Security Scoring (Dipanggil oleh rute.blade.php dan bandingkan.blade.php)
 Route::post('/routes/score', [RouteScoreApiController::class, 'score']);
+Route::get('/routes/updates', [RouteScoreApiController::class, 'updates']);
 Route::get('/routes/compare', [RouteComparisonController::class, 'compare']);
 
 // Dynamic Safety Score API

@@ -158,6 +158,7 @@ Route::get('/rute/bandingkan', function () {
 })->name('rute.bandingkan');
 
 Route::post('/api/routes/score', [\App\Http\Controllers\Api\RouteScoreApiController::class, 'score'])->name('api.routes.score');
+Route::get('/api/routes/updates', [\App\Http\Controllers\Api\RouteScoreApiController::class, 'updates'])->name('api.routes.updates');
 
 Route::view('/laporkan', 'laporkan')->name('laporkan');
 Route::view('/laporan/riwayat', 'laporan.riwayat')->name('laporan.riwayat');
