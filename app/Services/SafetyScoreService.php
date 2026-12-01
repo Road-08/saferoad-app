@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\InspectionStatus;
+use App\Enums\ReportStatus;
 use App\Models\DangerZone;
 use App\Models\EnvironmentalCondition;
 use App\Models\Rute;
@@ -38,8 +39,12 @@ class SafetyScoreService
         $dangerZones = DangerZone::active()->get();
         $reports = SecurityReport::whereNotNull('latitude')
             ->whereNotNull('longitude')
-            ->where('status', '!=', 'rejected')
-            ->where('validation_status', '!=', 'rejected')
+            ->where(function ($query) {
+                $query->whereNull('status')->orWhere('status', '!=', 'rejected');
+            })
+            ->where(function ($query) {
+                $query->whereNull('validation_status')->orWhere('validation_status', '!=', 'rejected');
+            })
             ->get();
         $envConditions = EnvironmentalCondition::verified()->get();
 
@@ -163,6 +168,15 @@ class SafetyScoreService
                 $totalReportsInArea++;
 
                 $inspectionStatus = InspectionStatus::normalize($report->inspection_status);
+                if ($report->status === ReportStatus::HANDLED->value || ! is_null($report->handled_at)) {
+                    $inspectionStatus = InspectionStatus::HANDLED;
+                } elseif (empty($report->inspection_status)) {
+                    if ($report->status === ReportStatus::FORWARDED_TO_SECURITY->value || $report->validation_status === 'verified') {
+                        $inspectionStatus = InspectionStatus::VERIFIED_TRUE;
+                    } else {
+                        $inspectionStatus = InspectionStatus::WAITING_VERIFICATION;
+                    }
+                }
                 $statusRiskWeight = $inspectionStatus->riskWeight();
 
                 // Jika laporan tidak terbukti atau kondisi aman, risiko diabaikan (bobot 0)

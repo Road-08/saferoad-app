@@ -101,7 +101,7 @@
                 </div>
 
                 {{-- Alamat / Patokan Lokasi --}}
-                <div class="form-section">
+                <div class="form-section form-section--address">
                     <div class="form-section-title">
                         <div class="section-icon">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -111,7 +111,39 @@
                         </div>
                         <span>Alamat / Patokan Lokasi</span>
                     </div>
-                    <input type="text" id="address" name="address" class="form-input-text" placeholder="Contoh: Jl. Ketintang No. 45, depan mini market..." required>
+                    <div class="address-autocomplete-wrap" id="addressAutocompleteWrap">
+                        <div class="address-input-box">
+                            <span class="address-search-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="11" cy="11" r="8"/>
+                                    <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                                </svg>
+                            </span>
+                            <input
+                                type="text"
+                                id="address"
+                                name="address"
+                                class="form-input-text form-input-address"
+                                placeholder="Cari nama tempat, jalan, atau patokan lokasi..."
+                                autocomplete="off"
+                                role="combobox"
+                                aria-autocomplete="list"
+                                aria-expanded="false"
+                                aria-controls="addressSuggestions"
+                                required
+                            >
+                            <span id="addressSearchSpinner" class="address-spinner" hidden aria-label="Mencari lokasi"></span>
+                            <button type="button" id="addressClearBtn" class="address-clear-btn" hidden aria-label="Hapus pencarian alamat">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <line x1="18" y1="6" x2="6" y2="18"/>
+                                    <line x1="6" y1="6" x2="18" y2="18"/>
+                                </svg>
+                            </button>
+                        </div>
+                        <div id="addressSuggestions" class="address-suggestions-dropdown" role="listbox" hidden></div>
+                    </div>
+                    <p id="addressHelper" class="address-helper-text">Ketik minimal 3 karakter untuk mencari patokan lokasi otomatis di Indonesia.</p>
+                    <p id="address-error" class="field-error" hidden>Pilih salah satu rekomendasi lokasi atau tandai titik pada peta.</p>
                 </div>
 
                 {{-- Deskripsi --}}
@@ -179,18 +211,27 @@
                     </div>
 
                     <div class="location-status" id="locationStatus">
-                        <div class="loc-idle">
+                        <div class="loc-idle" id="locIdleBox">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/>
                                 <circle cx="12" cy="10" r="3"/>
                             </svg>
-                            <span>Lokasi belum ditandai</span>
+                            <span id="locIdleText">Lokasi belum ditandai</span>
                         </div>
-                        <div class="loc-found" hidden>
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <polyline points="20 6 9 17 4 12"/>
-                            </svg>
-                            <span id="coordsText">Lokasi ditemukan</span>
+                        <div class="loc-found" id="locFoundBox" hidden>
+                            <div class="loc-found-icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                    <polyline points="20 6 9 17 4 12"/>
+                                </svg>
+                            </div>
+                            <div class="loc-found-details">
+                                <div class="loc-found-title">Lokasi ditemukan</div>
+                                <div class="loc-found-address" id="selectedLocationLabel">-</div>
+                                <div class="loc-found-coords">
+                                    <span>Koordinat:</span>
+                                    <code id="coordsText">-</code>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -199,7 +240,7 @@
                             <circle cx="12" cy="12" r="3"/>
                             <path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/>
                         </svg>
-                        <span id="gpsLabel">Dapatkan Lokasi Saya</span>
+                        <span id="gpsLabel">Perbarui Lokasi</span>
                     </button>
 
                     <div id="mapContainer" class="map-container" hidden>
@@ -462,6 +503,183 @@
     border-radius: 14px;
     padding: 24px;
     box-shadow: var(--shadow-sm);
+    overflow: visible;
+}
+
+/* ===== Address Autocomplete ===== */
+.form-section--address {
+    position: relative;
+    z-index: 30;
+}
+.address-autocomplete-wrap {
+    position: relative;
+    width: 100%;
+}
+.address-input-box {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+.address-search-icon {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--primary-600);
+    display: inline-flex;
+    pointer-events: none;
+}
+.address-search-icon svg {
+    width: 17px;
+    height: 17px;
+}
+.form-input-address {
+    padding-left: 42px !important;
+    padding-right: 42px !important;
+}
+.address-spinner {
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    width: 16px;
+    height: 16px;
+    margin-top: -8px;
+    border: 2px solid #dbeafe;
+    border-top-color: #2563eb;
+    border-radius: 50%;
+    animation: addrSpin .7s linear infinite;
+}
+@keyframes addrSpin {
+    to { transform: rotate(360deg); }
+}
+.address-clear-btn {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: none;
+    background: #f1f5f9;
+    color: #64748b;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background .15s, color .15s;
+}
+.address-clear-btn:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+}
+.address-clear-btn svg {
+    width: 14px;
+    height: 14px;
+}
+.address-suggestions-dropdown {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    z-index: 1200;
+    background: #ffffff;
+    border: 1.5px solid #bfdbfe;
+    border-radius: 12px;
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.12);
+    max-height: 280px;
+    overflow-y: auto;
+    padding: 6px;
+}
+.address-suggestion-item {
+    width: 100%;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border: none;
+    border-left: 3px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background-color .15s, border-color .15s;
+}
+.address-suggestion-item:hover,
+.address-suggestion-item.is-active {
+    background: #eff6ff;
+    border-left-color: #2563eb;
+}
+.address-suggestion-item.is-selected {
+    background: #dbeafe;
+    border-left-color: #1e40af;
+}
+.address-suggestion-pin {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: #eff6ff;
+    color: #2563eb;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+.address-suggestion-pin svg {
+    width: 15px;
+    height: 15px;
+}
+.address-suggestion-body {
+    flex: 1;
+    min-width: 0;
+}
+.address-suggestion-name {
+    display: block;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #0f172a;
+    line-height: 1.35;
+}
+.address-suggestion-full {
+    display: block;
+    font-size: 12px;
+    color: #64748b;
+    line-height: 1.4;
+    margin-top: 2px;
+    word-break: break-word;
+}
+.address-suggestion-state {
+    padding: 14px 12px;
+    font-size: 13px;
+    color: #475569;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    line-height: 1.45;
+}
+.address-suggestion-state.is-error {
+    color: #dc2626;
+    background: #fef2f2;
+    border-radius: 8px;
+}
+.address-helper-text {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin: 6px 0 0;
+    line-height: 1.4;
+}
+.address-helper-text.is-warning {
+    color: #b45309;
+    font-weight: 600;
+}
+.loc-idle[hidden],
+.loc-found[hidden],
+.address-suggestions-dropdown[hidden],
+.address-spinner[hidden],
+.address-clear-btn[hidden] {
+    display: none !important;
 }
 
 /* ===== Form Sections ===== */
@@ -709,15 +927,77 @@
     border: 1px solid var(--border-soft);
     font-size: 13px;
     margin-bottom: 12px;
+    transition: border-color .2s, background-color .2s;
 }
-.loc-idle, .loc-found {
+.location-status.is-found {
+    background: #eff6ff;
+    border-color: #93c5fd;
+}
+.loc-idle {
     display: flex;
     align-items: center;
     gap: 8px;
     color: var(--text-muted);
 }
-.loc-found { color: var(--success-600); font-weight: 600; }
-.loc-idle svg, .loc-found svg { width: 16px; height: 16px; flex-shrink: 0; }
+.loc-found {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    color: #1e40af;
+}
+.loc-found-icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #2563eb;
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+.loc-found-icon svg {
+    width: 14px;
+    height: 14px;
+}
+.loc-found-details {
+    flex: 1;
+    min-width: 0;
+}
+.loc-found-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #1e3a8a;
+}
+.loc-found-address {
+    font-size: 12.5px;
+    color: #334155;
+    margin-top: 2px;
+    line-height: 1.4;
+    word-break: break-word;
+}
+.loc-found-coords {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: #475569;
+    margin-top: 4px;
+}
+.loc-found-coords code {
+    background: #ffffff;
+    border: 1px solid #bfdbfe;
+    color: #1e40af;
+    padding: 1px 6px;
+    border-radius: 5px;
+    font-weight: 600;
+}
+.loc-idle svg { width: 16px; height: 16px; flex-shrink: 0; }
+.btn-gps:disabled {
+    opacity: .65;
+    cursor: not-allowed;
+}
 
 .btn-gps {
     display: inline-flex;
@@ -1005,43 +1285,389 @@
         $('photoDropzone').style.display = '';
     });
 
+    /* ---- Sinkronisasi Lokasi & Peta Leaflet ---- */
+    const GEOCODE_URL = '{{ url("/api/geocode/search") }}';
+    const addressInput = $('address');
+    const suggestionsEl = $('addressSuggestions');
+    const searchSpinner = $('addressSearchSpinner');
+    const clearAddressBtn = $('addressClearBtn');
+    const addressHelper = $('addressHelper');
+    const addressError = $('address-error');
+    const locStatusBox = $('locationStatus');
+    const locIdleBox = $('locIdleBox');
+    const locIdleText = $('locIdleText');
+    const locFoundBox = $('locFoundBox');
+    const selectedLocationLabel = $('selectedLocationLabel');
+    const coordsTextEl = $('coordsText');
+
+    let locationState = {
+        lat: null,
+        lng: null,
+        label: '',
+        source: null,
+        selectedAddressText: '',
+    };
+
+    let geocodeDebounceTimer = null;
+    let geocodeAbortController = null;
+    let currentSuggestions = [];
+    let activeSuggestionIndex = -1;
+    let lastSelectedPlaceId = null;
+
+    function escapeHtml(str) {
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function hideSuggestions() {
+        suggestionsEl.hidden = true;
+        suggestionsEl.innerHTML = '';
+        addressInput.setAttribute('aria-expanded', 'false');
+        activeSuggestionIndex = -1;
+    }
+
+    function clearLocationState(idleMessage = 'Lokasi belum ditandai') {
+        locationState = {
+            lat: null,
+            lng: null,
+            label: '',
+            source: null,
+            selectedAddressText: '',
+        };
+        if (incidentMarker && window.incidentMap) {
+            window.incidentMap.removeLayer(incidentMarker);
+            incidentMarker = null;
+        }
+        locStatusBox.classList.remove('is-found');
+        locFoundBox.hidden = true;
+        locIdleBox.hidden = false;
+        locIdleText.textContent = idleMessage;
+    }
+
+    function ensureIncidentMap(lat, lng, zoom = 16) {
+        $('mapContainer').hidden = false;
+        if (!window.incidentMap) {
+            window.incidentMap = L.map('map').setView([lat, lng], zoom);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap contributors',
+                maxZoom: 19,
+            }).addTo(window.incidentMap);
+
+            window.incidentMap.on('click', (ev) => {
+                const { lat: cLat, lng: cLng } = ev.latlng;
+                const currentText = addressInput.value.trim() || 'Titik dipilih pada peta';
+                setLocationPoint(cLat, cLng, currentText, {
+                    zoom: Math.max(window.incidentMap.getZoom(), 16),
+                    animate: true,
+                    source: 'manual',
+                });
+            });
+        }
+
+        setTimeout(() => {
+            if (window.incidentMap) {
+                window.incidentMap.invalidateSize();
+            }
+        }, 60);
+    }
+
+    function updateLocationDisplay(lat, lng, label) {
+        locStatusBox.classList.add('is-found');
+        locIdleBox.hidden = true;
+        locFoundBox.hidden = false;
+        selectedLocationLabel.textContent = label || addressInput.value.trim() || 'Titik lokasi terpilih';
+        coordsTextEl.textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+        addressError.hidden = true;
+        addressHelper.classList.remove('is-warning');
+        addressHelper.textContent = 'Titik lokasi sudah ditandai. Anda dapat menggeser marker jika perlu penyesuaian.';
+    }
+
+    function setLocationPoint(lat, lng, label, options = {}) {
+        const numLat = Number(lat);
+        const numLng = Number(lng);
+        if (!Number.isFinite(numLat) || !Number.isFinite(numLng) || numLat < -90 || numLat > 90 || numLng < -180 || numLng > 180) {
+            return;
+        }
+
+        const zoom = options.zoom ?? 16;
+        const animate = options.animate !== false;
+        const source = options.source ?? 'search';
+        const popupLabel = label || 'Titik kejadian';
+
+        ensureIncidentMap(numLat, numLng, zoom);
+
+        if (animate && typeof window.incidentMap.flyTo === 'function') {
+            window.incidentMap.flyTo([numLat, numLng], zoom, { animate: true, duration: 0.6 });
+        } else {
+            window.incidentMap.setView([numLat, numLng], zoom);
+        }
+
+        const shortPopup = popupLabel.length > 72 ? popupLabel.slice(0, 69) + '…' : popupLabel;
+        if (!incidentMarker) {
+            incidentMarker = L.marker([numLat, numLng], { draggable: true })
+                .addTo(window.incidentMap);
+            incidentMarker.on('dragend', () => {
+                const pos = incidentMarker.getLatLng();
+                const draggedLabel = locationState.label || addressInput.value.trim() || 'Titik lokasi disesuaikan manual';
+                locationState.lat = pos.lat;
+                locationState.lng = pos.lng;
+                locationState.source = 'drag';
+                incidentMarker.setPopupContent(`<strong>${escapeHtml(draggedLabel)}</strong><br><small>Titik disesuaikan (${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)})</small>`);
+                updateLocationDisplay(pos.lat, pos.lng, draggedLabel);
+            });
+        } else {
+            incidentMarker.setLatLng([numLat, numLng]);
+        }
+
+        incidentMarker
+            .bindPopup(`<strong>${escapeHtml(shortPopup)}</strong><br><small>Seret marker untuk menyesuaikan titik</small>`)
+            .openPopup();
+
+        locationState = {
+            lat: numLat,
+            lng: numLng,
+            label: popupLabel,
+            source,
+            selectedAddressText: addressInput.value.trim(),
+        };
+
+        updateLocationDisplay(numLat, numLng, popupLabel);
+        $('gpsLabel').textContent = 'Perbarui Lokasi';
+    }
+
+    function renderSuggestions(items) {
+        currentSuggestions = items;
+        activeSuggestionIndex = -1;
+
+        if (!items.length) {
+            suggestionsEl.innerHTML = `<div class="address-suggestion-state">Lokasi tidak ditemukan. Coba gunakan nama tempat atau alamat yang lebih spesifik.</div>`;
+            suggestionsEl.hidden = false;
+            addressInput.setAttribute('aria-expanded', 'true');
+            return;
+        }
+
+        suggestionsEl.innerHTML = items.map((item, idx) => {
+            const isSelected = lastSelectedPlaceId && lastSelectedPlaceId === item.place_id;
+            return `
+                <button
+                    type="button"
+                    class="address-suggestion-item${isSelected ? ' is-selected' : ''}"
+                    role="option"
+                    data-index="${idx}"
+                    aria-selected="${isSelected ? 'true' : 'false'}"
+                >
+                    <span class="address-suggestion-pin" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/>
+                            <circle cx="12" cy="10" r="3"/>
+                        </svg>
+                    </span>
+                    <span class="address-suggestion-body">
+                        <span class="address-suggestion-name">${escapeHtml(item.name)}</span>
+                        <span class="address-suggestion-full">${escapeHtml(item.display_name)}</span>
+                    </span>
+                </button>
+            `;
+        }).join('');
+
+        suggestionsEl.hidden = false;
+        addressInput.setAttribute('aria-expanded', 'true');
+    }
+
+    function selectSuggestion(index) {
+        const item = currentSuggestions[index];
+        if (!item) return;
+
+        lastSelectedPlaceId = item.place_id;
+        addressInput.value = item.display_name || item.name;
+        clearAddressBtn.hidden = false;
+        hideSuggestions();
+
+        setLocationPoint(item.latitude, item.longitude, item.display_name || item.name, {
+            zoom: 16,
+            animate: true,
+            source: 'autocomplete',
+        });
+    }
+
+    async function fetchGeocodeSuggestions(query) {
+        if (geocodeAbortController) {
+            geocodeAbortController.abort();
+        }
+        geocodeAbortController = new AbortController();
+        searchSpinner.hidden = false;
+        clearAddressBtn.hidden = true;
+
+        try {
+            const resp = await fetch(`${GEOCODE_URL}?q=${encodeURIComponent(query)}`, {
+                method: 'GET',
+                headers: { 'Accept': 'application/json' },
+                signal: geocodeAbortController.signal,
+            });
+            const json = await resp.json().catch(() => ({}));
+
+            if (!resp.ok || !json.success) {
+                // Jika pencarian gagal, jangan memindahkan marker dan jangan menghapus koordinat valid sebelumnya
+                suggestionsEl.innerHTML = `<div class="address-suggestion-state is-error">${escapeHtml(json.message || 'Gagal mencari lokasi. Koordinat sebelumnya tetap dipertahankan.')}</div>`;
+                suggestionsEl.hidden = false;
+                addressInput.setAttribute('aria-expanded', 'true');
+                return;
+            }
+
+            const items = Array.isArray(json.data) ? json.data : [];
+
+            if (items.length > 0) {
+                // Otomatis pindahkan marker peta ke hasil geocoding terbaik tanpa menunggu klik GPS
+                const best = items[0];
+                lastSelectedPlaceId = best.place_id;
+                setLocationPoint(best.latitude, best.longitude, best.display_name || best.name, {
+                    zoom: 16,
+                    animate: true,
+                    source: 'geocode',
+                });
+
+                // Jika hasil ambigu (> 1 rekomendasi), tampilkan dropdown agar pengguna bisa memilih jika perlu
+                if (items.length > 1) {
+                    renderSuggestions(items);
+                } else {
+                    hideSuggestions();
+                }
+            } else {
+                // Pencarian tidak ditemukan: pertahankan koordinat valid sebelumnya
+                renderSuggestions([]);
+            }
+        } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            suggestionsEl.innerHTML = `<div class="address-suggestion-state is-error">Koneksi pencarian lokasi terganggu. Koordinat sebelumnya tetap dipertahankan.</div>`;
+            suggestionsEl.hidden = false;
+            addressInput.setAttribute('aria-expanded', 'true');
+        } finally {
+            searchSpinner.hidden = true;
+            clearAddressBtn.hidden = addressInput.value.trim().length === 0;
+        }
+    }
+
+    addressInput.addEventListener('input', () => {
+        const val = addressInput.value.trim();
+        clearAddressBtn.hidden = val.length === 0;
+
+        clearTimeout(geocodeDebounceTimer);
+
+        if (val.length === 0) {
+            if (geocodeAbortController) geocodeAbortController.abort();
+            searchSpinner.hidden = true;
+            lastSelectedPlaceId = null;
+            hideSuggestions();
+            clearLocationState('Lokasi belum ditandai');
+            addressHelper.classList.remove('is-warning');
+            addressHelper.textContent = 'Ketik minimal 3 karakter untuk mencari patokan lokasi otomatis di Indonesia.';
+            return;
+        }
+
+        if (val.length < 3) {
+            if (geocodeAbortController) geocodeAbortController.abort();
+            searchSpinner.hidden = true;
+            hideSuggestions();
+            addressHelper.classList.remove('is-warning');
+            addressHelper.textContent = 'Ketik minimal 3 karakter untuk memindahkan marker peta secara otomatis.';
+            return;
+        }
+
+        addressHelper.classList.remove('is-warning');
+        addressHelper.textContent = 'Mencari koordinat lokasi dari alamat yang diketik…';
+
+        geocodeDebounceTimer = setTimeout(() => {
+            fetchGeocodeSuggestions(val);
+        }, 800);
+    });
+
+    addressInput.addEventListener('keydown', (e) => {
+        if (suggestionsEl.hidden || !currentSuggestions.length) return;
+        const buttons = Array.from(suggestionsEl.querySelectorAll('.address-suggestion-item'));
+        if (!buttons.length) return;
+
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            activeSuggestionIndex = (activeSuggestionIndex + 1) % buttons.length;
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            activeSuggestionIndex = (activeSuggestionIndex - 1 + buttons.length) % buttons.length;
+        } else if (e.key === 'Enter' && activeSuggestionIndex >= 0) {
+            e.preventDefault();
+            selectSuggestion(activeSuggestionIndex);
+            return;
+        } else if (e.key === 'Escape') {
+            hideSuggestions();
+            return;
+        } else {
+            return;
+        }
+
+        buttons.forEach((btn, idx) => btn.classList.toggle('is-active', idx === activeSuggestionIndex));
+        if (buttons[activeSuggestionIndex]) {
+            buttons[activeSuggestionIndex].scrollIntoView({ block: 'nearest' });
+        }
+    });
+
+    suggestionsEl.addEventListener('click', (e) => {
+        const itemBtn = e.target.closest('.address-suggestion-item');
+        if (!itemBtn) return;
+        const idx = Number(itemBtn.dataset.index);
+        if (Number.isInteger(idx)) {
+            selectSuggestion(idx);
+        }
+    });
+
+    clearAddressBtn.addEventListener('click', () => {
+        clearTimeout(geocodeDebounceTimer);
+        if (geocodeAbortController) geocodeAbortController.abort();
+        addressInput.value = '';
+        clearAddressBtn.hidden = true;
+        searchSpinner.hidden = true;
+        lastSelectedPlaceId = null;
+        hideSuggestions();
+        clearLocationState('Lokasi belum ditandai');
+        addressHelper.classList.remove('is-warning');
+        addressHelper.textContent = 'Ketik minimal 3 karakter untuk mencari patokan lokasi otomatis di Indonesia.';
+        addressInput.focus();
+    });
+
+    document.addEventListener('click', (e) => {
+        if (!$('addressAutocompleteWrap').contains(e.target)) {
+            hideSuggestions();
+        }
+    });
+
     /* ---- GPS ---- */
     $('btnGetLocation').addEventListener('click', async () => {
+        clearTimeout(geocodeDebounceTimer);
+        if (geocodeAbortController) geocodeAbortController.abort();
+        hideSuggestions();
+
         const btn = $('btnGetLocation');
         const label = $('gpsLabel');
-        label.textContent = 'Mendapatkan lokasi…';
+        const prevText = label.textContent;
+        label.textContent = 'Mengambil lokasi GPS…';
         btn.disabled = true;
 
         try {
             const pos = await new Promise((res, rej) => {
                 if (!navigator.geolocation) return rej('GPS tidak tersedia di browser ini.');
-                navigator.geolocation.getCurrentPosition(res, e => rej(e.message));
+                navigator.geolocation.getCurrentPosition(res, e => rej(e.message), {
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                });
             });
             const { latitude: lat, longitude: lng } = pos.coords;
-
-            if (!window.incidentMap) {
-                window.incidentMap = L.map('map').setView([lat, lng], 15);
-                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                    attribution: '© OpenStreetMap'
-                }).addTo(incidentMap);
-            } else {
-                incidentMap.setView([lat, lng], 15);
-            }
-
-            if (incidentMarker) incidentMap.removeLayer(incidentMarker);
-            incidentMarker = L.marker([lat, lng], { draggable: true })
-                .addTo(incidentMap)
-                .bindPopup('Titik kejadian — seret untuk menyesuaikan')
-                .openPopup();
-
-            $('mapContainer').hidden = false;
-            $('locationStatus').querySelector('.loc-idle').hidden = true;
-            $('locationStatus').querySelector('.loc-found').hidden = false;
-            $('coordsText').textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-            label.textContent = 'Perbarui Lokasi';
+            const gpsLabel = addressInput.value.trim() || 'Lokasi GPS saat ini';
+            setLocationPoint(lat, lng, gpsLabel, { zoom: 16, animate: true, source: 'gps' });
         } catch (err) {
             showToast('Gagal mendapatkan lokasi: ' + err, 'error');
-            label.textContent = 'Dapatkan Lokasi Saya';
+            label.textContent = prevText || 'Perbarui Lokasi';
         } finally {
             btn.disabled = false;
         }
@@ -1059,30 +1685,73 @@
         }
         $('cat-error').hidden = true;
 
+        const addressText = addressInput.value.trim();
+        if (!addressText) {
+            addressError.textContent = 'Alamat atau patokan lokasi wajib diisi.';
+            addressError.hidden = false;
+            addressInput.focus();
+            return;
+        }
+
         const btn = $('btnSubmit');
         btn.disabled = true;
         btn.innerHTML = `<svg style="width:18px;height:18px;animation:spin 1s linear infinite" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg> Mengirim…`;
 
-        const payload = {
-            category: category.value,
-            address: $('address').value || 'Lokasi Titik Peta',
-            description: $('description').value || 'Laporan kejadian tanpa deskripsi detail.',
-            incident_time: $('incidentTime').value || new Date().toISOString(),
-            is_anonymous: $('isAnonymous').checked ? 1 : 0,
-            latitude: incidentMarker ? incidentMarker.getLatLng().lat : null,
-            longitude: incidentMarker ? incidentMarker.getLatLng().lng : null,
-        };
+        // Jika koordinat belum ditandai tetapi user mengetik alamat >= 3 karakter,
+        // coba cari sekali melalui proxy geocoding sebelum submit.
+        if ((locationState.lat === null || locationState.lng === null) && addressText.length >= 3) {
+            try {
+                const geoResp = await fetch(`${GEOCODE_URL}?q=${encodeURIComponent(addressText)}`, {
+                    headers: { 'Accept': 'application/json' }
+                });
+                const geoJson = await geoResp.json().catch(() => ({}));
+                if (geoResp.ok && geoJson.success && Array.isArray(geoJson.data) && geoJson.data.length > 0) {
+                    const top = geoJson.data[0];
+                    addressInput.value = top.display_name || top.name || addressText;
+                    setLocationPoint(top.latitude, top.longitude, addressInput.value, {
+                        zoom: 16,
+                        animate: true,
+                        source: 'autocomplete-submit',
+                    });
+                }
+            } catch (geoErr) {
+                // Ditangani oleh validasi koordinat di bawah
+            }
+        }
+
+        if (locationState.lat === null || locationState.lng === null || !incidentMarker) {
+            addressError.textContent = 'Lokasi kejadian belum ditandai. Pilih salah satu rekomendasi alamat, gunakan tombol Perbarui Lokasi, atau klik pada peta.';
+            addressError.hidden = false;
+            showToast('Silakan pilih lokasi dari rekomendasi atau tandai titik pada peta terlebih dahulu.', 'error');
+            btn.disabled = false;
+            btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg> Kirim Laporan`;
+            return;
+        }
+        addressError.hidden = true;
+
+        const formData = new FormData();
+        formData.append('category', category.value);
+        formData.append('address', addressInput.value.trim());
+        formData.append('description', $('description').value || 'Laporan kejadian tanpa deskripsi detail.');
+        formData.append('incident_time', $('incidentTime').value || new Date().toISOString());
+        formData.append('is_anonymous', $('isAnonymous').checked ? '1' : '0');
+        formData.append('latitude', String(Number(locationState.lat)));
+        formData.append('longitude', String(Number(locationState.lng)));
+
+        const photoFile = $('photo').files && $('photo').files[0] ? $('photo').files[0] : null;
+        if (photoFile) {
+            formData.append('photo', photoFile);
+        }
 
         let reportResult = null;
         try {
             const resp = await fetch('{{ url("/laporan") }}', {
                 method: 'POST',
                 headers: {
-                    'Content-Type': 'application/json',
                     'Accept': 'application/json',
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
                 },
-                body: JSON.stringify(payload)
+                body: formData
             });
             const data = await resp.json();
             if (resp.ok && data.success) {
@@ -1096,29 +1765,31 @@
             showToast(err.message || 'Gagal mengirim laporan.', 'error');
         }
 
-        // Simpan ke riwayat lokal jika sukses
+        // Simpan ke riwayat lokal dan reset form hanya jika submit berhasil
         if (reportResult) {
             try {
                 const list = JSON.parse(localStorage.getItem('saferoad_my_reports') || '[]');
                 list.unshift(reportResult);
                 localStorage.setItem('saferoad_my_reports', JSON.stringify(list));
             } catch (e) {}
+
+            $('incidentForm').reset();
+            userModifiedTime = false;
+            updateTimeLimitsAndDefault();
+            $('photoPreview').src = '';
+            $('photoPreviewWrap').style.display = 'none';
+            $('photoDropzone').style.display = '';
+            clearAddressBtn.hidden = true;
+            lastSelectedPlaceId = null;
+            hideSuggestions();
+            clearLocationState('Lokasi belum ditandai');
+            $('mapContainer').hidden = true;
+            $('charCount').textContent = '0';
+            addressHelper.classList.remove('is-warning');
+            addressHelper.textContent = 'Ketik minimal 3 karakter untuk mencari patokan lokasi otomatis di Indonesia.';
         }
 
-        $('incidentForm').reset();
-        userModifiedTime = false;
-        updateTimeLimitsAndDefault();
-        $('photoPreview').src = '';
-        $('photoPreviewWrap').style.display = 'none';
-        $('photoDropzone').style.display = '';
-        if (incidentMarker) { incidentMap.removeLayer(incidentMarker); incidentMarker = null; }
-        $('mapContainer').hidden = true;
-        $('locationStatus').querySelector('.loc-idle').hidden = false;
-        $('locationStatus').querySelector('.loc-found').hidden = true;
-        $('charCount').textContent = '0';
-
         btn.disabled = false;
-        btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg> Kirim Laporan`;
         btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg> Kirim Laporan`;
     });
 })();

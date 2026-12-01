@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\AdminFacilityController;
 use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\Api\AuthApiController;
 use App\Http\Controllers\Api\DangerZoneApiController;
+use App\Http\Controllers\Api\GeocodingApiController;
 use App\Http\Controllers\Api\RouteScoreApiController;
 use App\Http\Controllers\Api\SafetyFacilityApiController;
 use App\Http\Controllers\Api\SafetyScoreApiController;
@@ -44,6 +45,9 @@ Route::get('/safety-score/logs', [SafetyScoreApiController::class, 'logs']);
 // Data Peta (CCTV, Lampu Jalan, Pos Keamanan, Titik Rawan)
 Route::get('/facilities', [SafetyFacilityApiController::class, 'index']);
 Route::get('/danger-zones', [DangerZoneApiController::class, 'index']);
+
+// Geocoding Autocomplete Proxy (Nominatim OpenStreetMap, khusus Indonesia)
+Route::get('/geocode/search', [GeocodingApiController::class, 'search'])->middleware('throttle:30,1');
 
 // Pemeriksaan Otorisasi Akses Women Zone dari Backend
 Route::get('/womens-zone/access', function (Request $request) {

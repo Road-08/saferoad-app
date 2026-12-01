@@ -1583,6 +1583,7 @@
     let penghitungPermintaanRute = 0;
     let hasilRuteAktif = [];
     let ruteOSRMAktif = [];
+    let lastScoreServerTime = null;
     let statusSkor = 'pending';
     let disclaimerAktif = DISCLAIMER_FALLBACK;
 
@@ -2031,8 +2032,8 @@
             const scoreData = hasilRuteAktif.find(r => r.id === letter) || null;
             const comp = isWomen ? scoreData?.women_comparison : scoreData?.general_comparison;
             const rawScore = isWomen
-                ? (comp?.womens_safety_score ?? (idx === 0 ? 90 : 75))
-                : (comp?.safety_score ?? (idx === 0 ? 92 : 78));
+                ? (comp?.womens_safety_score ?? null)
+                : (comp?.safety_score ?? null);
             const score = (rawScore !== null && rawScore !== undefined) ? Number(rawScore) : null;
             const lvl = hitungLevelKeamanan(score);
 
@@ -2228,6 +2229,7 @@
     async function ambilSkorRute(routes) {
         const response = await fetch("{{ url('/api/routes/score') }}", {
             method: 'POST',
+            cache: 'no-store',
             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
             body: JSON.stringify({ routes })
         });
@@ -2280,6 +2282,7 @@
         try {
             const res = await fetch("{{ url('/api/routes/score') }}", {
                 method: 'POST',
+                cache: 'no-store',
                 headers: {
                     'Content-Type': 'application/json',
                     'Accept': 'application/json',
@@ -2290,6 +2293,9 @@
             if (res.ok) {
                 const json = await res.json();
                 apiScores = json.data || [];
+                if (typeof json.server_time === 'string') {
+                    lastScoreServerTime = json.server_time;
+                }
             }
         } catch (e) {
             console.warn('Gagal memuat skor dari API:', e);
@@ -2382,7 +2388,7 @@
 
             // Indikator Kartu Hasil (Clean Monochromatic Blue, Satu Border)
             let badgeText = isSafest ? 'Direkomendasikan' : 'Alternatif';
-            let scoreVal = isWomen ? (comp?.womens_safety_score ?? (index === 0 ? 90 : 75)) : (comp?.safety_score ?? (index === 0 ? 92 : 78));
+            let scoreVal = isWomen ? (comp?.womens_safety_score ?? null) : (comp?.safety_score ?? null);
             const lvl = hitungLevelKeamanan(scoreVal);
             let scoreColor = lvl.color;
 
@@ -2391,8 +2397,8 @@
 
             const totalWomen = comp?.reports?.total_women_incidents ?? 0;
             const totalCrimes = comp?.reports?.total_crimes_count ?? 0;
-            const cctvs = comp?.facilities?.cctv_count ?? (index === 0 ? 2 : 1);
-            const posts = (isWomen ? comp?.facilities?.shelter_post_count : comp?.facilities?.security_post_count) ?? (index === 0 ? 1 : 0);
+            const cctvs = comp?.facilities?.cctv_count ?? 0;
+            const posts = (isWomen ? comp?.facilities?.shelter_post_count : comp?.facilities?.security_post_count) ?? 0;
 
             const chipInc = hitungChipLaporan(isWomen ? totalWomen : totalCrimes, isWomen);
             const chipLight = hitungChipPenerangan(comp?.facilities?.lighting_condition);
@@ -2624,5 +2630,25 @@
             }
         }
     })();
+
+    // Polling pembaruan laporan agar skor rute di /rute otomatis ter-update saat ada laporan baru
+    const ruteUpdatesPollTimer = setInterval(async () => {
+        if (!lastScoreServerTime || !Array.isArray(ruteOSRMAktif) || !ruteOSRMAktif.length) return;
+        try {
+            const res = await fetch(`{{ url('/api/routes/updates') }}?since=${encodeURIComponent(lastScoreServerTime)}`, {
+                cache: 'no-store',
+                headers: { 'Accept': 'application/json' }
+            });
+            if (!res.ok) return;
+            const json = await res.json();
+            if (json.has_changes) {
+                renderRute(ruteOSRMAktif);
+            }
+        } catch (e) {}
+    }, 15000);
+
+    const cleanupRutePolling = () => clearInterval(ruteUpdatesPollTimer);
+    window.addEventListener('pagehide', cleanupRutePolling);
+    window.addEventListener('beforeunload', cleanupRutePolling);
 </script>
 @endpush

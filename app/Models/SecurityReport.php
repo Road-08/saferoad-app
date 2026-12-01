@@ -116,9 +116,22 @@ class SecurityReport extends Model
         return $this->statusEnum()?->label() ?? $this->status;
     }
 
+    public function isValidatedByAdmin(): bool
+    {
+        if ($this->status === ReportStatus::PENDING_VALIDATION->value || $this->status === ReportStatus::NEEDS_REVISION->value) {
+            return false;
+        }
+
+        return $this->validation_status === 'verified'
+            || in_array($this->status, [ReportStatus::FORWARDED_TO_SECURITY->value, ReportStatus::HANDLED->value], true)
+            || ! is_null($this->forwarded_at)
+            || $this->inspection_status === \App\Enums\InspectionStatus::VERIFIED_TRUE->value;
+    }
+
     public function isPendingValidation(): bool
     {
-        return $this->status === ReportStatus::PENDING_VALIDATION->value;
+        return $this->status === ReportStatus::PENDING_VALIDATION->value
+            || ($this->status === null && $this->validation_status === 'pending');
     }
 
     public function isForwardedToSecurity(): bool

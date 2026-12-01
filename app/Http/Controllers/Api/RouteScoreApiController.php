@@ -40,7 +40,8 @@ class RouteScoreApiController extends Controller
             'data' => $calculated,
             'server_time' => now()->setTimezone('Asia/Jakarta')->toIso8601String(),
             'disclaimer' => 'Skor adalah indikator keselamatan berdasarkan data fasilitas dan laporan komunitas.',
-        ]);
+        ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->header('Pragma', 'no-cache');
     }
 
     /**

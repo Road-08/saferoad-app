@@ -543,6 +543,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
     const URL_SKOR = "{{ url('/api/routes/score') }}";
+    const URL_UPDATES = "{{ url('/api/routes/updates') }}";
     const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
     const serverRouteMode = @json($routeMode ?? 'general');
     const KUNCI_DATA = 'saferoad.perbandingan';
@@ -556,6 +557,7 @@
     let disclaimerAktif = DISCLAIMER_FALLBACK;
     let indeksTerpilih = 0;
     let nomorPermintaan = 0;
+    let lastServerTime = null;
     let map = null;
     let garisRute = [];
 
@@ -600,6 +602,7 @@
             response = await fetch(URL_SKOR, {
                 method: 'POST',
                 credentials: 'same-origin',
+                cache: 'no-store',
                 headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': CSRF_TOKEN },
                 body: JSON.stringify({ routes: payload, mode: serverRouteMode })
             });
@@ -901,6 +904,20 @@
                     const count = hasilSkor.get(route.id)?.women_comparison?.reports?.intimidation_violence_count;
                     return [document.createTextNode(count !== undefined ? `${count} Laporan` : '-')];
                 }],
+                ['Status Validasi Insiden', (route) => {
+                    const rep = hasilSkor.get(route.id)?.women_comparison?.reports;
+                    if (!rep) return [document.createTextNode('-')];
+                    const verified = rep.verified_count ?? 0;
+                    const pending = rep.unverified_count ?? rep.pending_count ?? 0;
+                    return [document.createTextNode(`${verified} Terverifikasi · ${pending} Menunggu`)];
+                }],
+                ['Status Penanganan & Penolakan', (route) => {
+                    const rep = hasilSkor.get(route.id)?.women_comparison?.reports;
+                    if (!rep) return [document.createTextNode('-')];
+                    const handled = rep.handled_count ?? 0;
+                    const rejected = rep.rejected_count ?? 0;
+                    return [document.createTextNode(`${handled} Ditangani · ${rejected} Ditolak`)];
+                }],
                 ['Kondisi Penerangan Jalan', (route) => {
                     const cond = hasilSkor.get(route.id)?.women_comparison?.facilities?.lighting_condition;
                     return [document.createTextNode(cond || '-')];
@@ -952,6 +969,20 @@
                 ['Laporan Perampokan & Begal', (route) => {
                     const count = hasilSkor.get(route.id)?.general_comparison?.reports?.robbery_count;
                     return [document.createTextNode(count !== undefined ? `${count} Laporan` : '-')];
+                }],
+                ['Status Validasi Insiden', (route) => {
+                    const rep = hasilSkor.get(route.id)?.general_comparison?.reports;
+                    if (!rep) return [document.createTextNode('-')];
+                    const verified = rep.verified_count ?? 0;
+                    const pending = rep.unverified_count ?? rep.pending_count ?? 0;
+                    return [document.createTextNode(`${verified} Terverifikasi · ${pending} Menunggu`)];
+                }],
+                ['Status Penanganan & Penolakan', (route) => {
+                    const rep = hasilSkor.get(route.id)?.general_comparison?.reports;
+                    if (!rep) return [document.createTextNode('-')];
+                    const handled = rep.handled_count ?? 0;
+                    const rejected = rep.rejected_count ?? 0;
+                    return [document.createTextNode(`${handled} Ditangani · ${rejected} Ditolak`)];
                 }],
                 ['Kondisi Penerangan Jalan', (route) => {
                     const cond = hasilSkor.get(route.id)?.general_comparison?.facilities?.lighting_condition;
@@ -1126,6 +1157,7 @@
             if (request !== nomorPermintaan) return;
             const results = Array.isArray(payload.data) ? payload.data : [];
             results.forEach(result => { if (result && typeof result.id === 'string') hasilSkor.set(result.id, result); });
+            if (typeof payload.server_time === 'string') lastServerTime = payload.server_time;
             disclaimerAktif = typeof payload.disclaimer === 'string' ? payload.disclaimer : DISCLAIMER_FALLBACK;
             statusSkor = 'available';
             initPeta();
@@ -1161,6 +1193,25 @@
         else renderFaktor();
         $('coba-lagi').addEventListener('click', muatSkor);
         muatSkor();
+
+        const updatesPollTimer = setInterval(async () => {
+            if (!lastServerTime || !dataRute) return;
+            try {
+                const res = await fetch(`${URL_UPDATES}?since=${encodeURIComponent(lastServerTime)}`, {
+                    cache: 'no-store',
+                    headers: { 'Accept': 'application/json' }
+                });
+                if (!res.ok) return;
+                const json = await res.json();
+                if (json.has_changes) {
+                    muatSkor();
+                }
+            } catch (e) {}
+        }, 15000);
+
+        const cleanupUpdatesPoll = () => clearInterval(updatesPollTimer);
+        window.addEventListener('pagehide', cleanupUpdatesPoll);
+        window.addEventListener('beforeunload', cleanupUpdatesPoll);
     }
 
     mulai();

@@ -146,6 +146,7 @@ class AdminReportController extends Controller
 
         $report->update([
             'status' => ReportStatus::FORWARDED_TO_SECURITY->value,
+            'validation_status' => 'verified',
             'forwarded_at' => now(),
             'forwarded_by' => $request->user()->id,
         ]);
