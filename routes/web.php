@@ -85,6 +85,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/counts', [KeamananReportController::class, 'counts'])->name('counts');
         Route::get('/{report}', [KeamananReportController::class, 'show'])->whereNumber('report')->name('show');
         Route::post('/{report}/confirm', [KeamananReportController::class, 'confirm'])->whereNumber('report')->name('confirm');
+        Route::post('/{report}/status', [KeamananReportController::class, 'updateStatus'])->whereNumber('report')->name('status');
     });
 
     // Area Khusus Role Keamanan
@@ -157,6 +158,7 @@ Route::get('/rute/bandingkan', function () {
 })->name('rute.bandingkan');
 
 Route::post('/api/routes/score', [\App\Http\Controllers\Api\RouteScoreApiController::class, 'score'])->name('api.routes.score');
+Route::get('/api/routes/updates', [\App\Http\Controllers\Api\RouteScoreApiController::class, 'updates'])->name('api.routes.updates');
 
 Route::view('/laporkan', 'laporkan')->name('laporkan');
 Route::view('/laporan/riwayat', 'laporan.riwayat')->name('laporan.riwayat');

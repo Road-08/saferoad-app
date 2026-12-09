@@ -28,6 +28,9 @@ class SecurityReport extends Model
         'is_simulation',
         'is_anonymous',
         'admin_note',
+        'photo_path',
+        'inspection_status',
+        'inspection_evidence',
         'forwarded_at',
         'forwarded_by',
         'inspection_note',
@@ -78,6 +81,31 @@ class SecurityReport extends Model
         return $this->hasMany(SuspiciousReportFlag::class);
     }
 
+    public function scoreLogs(): HasMany
+    {
+        return $this->hasMany(SafetyScoreLog::class, 'security_report_id')->latest();
+    }
+
+    public function inspectionStatusEnum(): \App\Enums\InspectionStatus
+    {
+        return \App\Enums\InspectionStatus::normalize($this->inspection_status);
+    }
+
+    public function inspectionStatusLabel(): string
+    {
+        return $this->inspectionStatusEnum()->label();
+    }
+
+    public function photoUrl(): ?string
+    {
+        return $this->photo_path ? asset('storage/' . $this->photo_path) : null;
+    }
+
+    public function inspectionEvidenceUrl(): ?string
+    {
+        return $this->inspection_evidence ? asset('storage/' . $this->inspection_evidence) : null;
+    }
+
     public function statusEnum(): ?ReportStatus
     {
         return ReportStatus::tryFrom($this->status);
@@ -88,9 +116,22 @@ class SecurityReport extends Model
         return $this->statusEnum()?->label() ?? $this->status;
     }
 
+    public function isValidatedByAdmin(): bool
+    {
+        if ($this->status === ReportStatus::PENDING_VALIDATION->value || $this->status === ReportStatus::NEEDS_REVISION->value) {
+            return false;
+        }
+
+        return $this->validation_status === 'verified'
+            || in_array($this->status, [ReportStatus::FORWARDED_TO_SECURITY->value, ReportStatus::HANDLED->value], true)
+            || ! is_null($this->forwarded_at)
+            || $this->inspection_status === \App\Enums\InspectionStatus::VERIFIED_TRUE->value;
+    }
+
     public function isPendingValidation(): bool
     {
-        return $this->status === ReportStatus::PENDING_VALIDATION->value;
+        return $this->status === ReportStatus::PENDING_VALIDATION->value
+            || ($this->status === null && $this->validation_status === 'pending');
     }
 
     public function isForwardedToSecurity(): bool

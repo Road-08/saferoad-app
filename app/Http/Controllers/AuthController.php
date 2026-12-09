@@ -65,16 +65,17 @@ class AuthController extends Controller
             ]);
         }
 
-        if (! Auth::attempt(
-            ['email' => $credentials['email'], 'password' => $credentials['password']],
-            $request->boolean('remember'),
-        )) {
+        // Perform case‑insensitive email lookup to support legacy mixed‑case addresses
+        $user = User::whereRaw('LOWER(email) = ?', [Str::lower($credentials['email'])])->first();
+        if (! $user || ! Hash::check($credentials['password'], $user->password)) {
             RateLimiter::hit($throttleKey, 60);
-
             throw ValidationException::withMessages([
                 'email' => 'Email atau kata sandi tidak cocok.',
             ]);
         }
+        // Log the user in manually (preserve "remember" behaviour)
+        Auth::login($user, $request->boolean('remember'));
+
 
         RateLimiter::clear($throttleKey);
         $request->session()->regenerate();
